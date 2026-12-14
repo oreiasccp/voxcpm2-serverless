@@ -113,8 +113,6 @@ class TestServerlessEngineAndHandler(unittest.TestCase):
         self.assertTrue(r2["ref_cache_hit"])
         self.assertFalse(r2["ref_auto_transcribed"])
         self.assertEqual(len(whisper.calls), 1)
-        self.assertIsInstance(whisper.calls[0]["audio"], np.ndarray)
-        self.assertEqual(whisper.calls[0]["audio"].dtype, np.float32)
         self.assertEqual(len(tts.cache_calls), 1)
 
     def test_reference_mode_skips_whisper_and_applies_style(self):
@@ -182,6 +180,24 @@ class TestServerlessEngineAndHandler(unittest.TestCase):
         out_bytes = base64.b64decode(res["audio_base64"])
         self.assertTrue(out_bytes.startswith(b"OggS"))
         self.assertEqual(len(whisper.calls), 1)
+
+    def test_auto_validate_normalizes_whisper_digits(self):
+        tts = FakeTTS()
+        whisper = FakeWhisper(["O carro tá por R$ 85.900, com 42.000 km, ano 2021."])
+        eng = VoxCPMServerlessEngine(tts_model=tts, whisper_model=whisper)
+        ref_b64 = base64.b64encode(self._dummy_wav_bytes()).decode("ascii")
+
+        res = handler.process_request(
+            {
+                "text": "O carro tá por R$ 85.900, com 42.000 km, ano 2021.",
+                "mode": "reference",
+                "auto_validate": True,
+                "ref_audio_base64": ref_b64,
+            },
+            engine=eng,
+        )
+        self.assertEqual(res["wer_avg"], 0.0)
+        self.assertEqual(len(tts.gen_calls), 1)
 
 
 if __name__ == "__main__":

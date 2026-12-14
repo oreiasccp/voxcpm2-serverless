@@ -290,7 +290,9 @@ class VoxCPMServerlessEngine:
                     best_audio = cand
                     break
                 hyp = self.transcribe_audio(self._to_16k_mono(cand, self._sample_rate), language=language)
-                cur_wer = calcular_wer(phrase, hyp)
+                # Normaliza a hipótese do Whisper também, pois ele transcreve números falados em dígitos (ex.: R$ 85.900).
+                hyp_cmp = normalizar_ptbr(hyp) if (normalize_ptbr_enabled and language == "pt") else hyp
+                cur_wer = calcular_wer(phrase, hyp_cmp)
                 if cur_wer < best_wer or best_audio is None:
                     best_wer = cur_wer
                     best_audio = cand
