@@ -1,0 +1,8 @@
+voxcpm
+faster-whisper>=1.1.0
+runpod>=1.7.0
+soundfile
+librosa
+hf_xet
+fastapi
+uvicorn

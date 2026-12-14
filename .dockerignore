@@ -1,0 +1,12 @@
+.git
+.github
+__pycache__
+*.pyc
+tests
+.env
+*.wav
+*.mp3
+*.ogg
+README.md
+deploy_runpod.py
+client_example.py
