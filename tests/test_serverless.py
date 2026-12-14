@@ -94,6 +94,7 @@ class TestServerlessEngineAndHandler(unittest.TestCase):
             engine=eng,
         )
         self.assertEqual(r1["mode"], "ultimate")
+        self.assertEqual(r1["mime_type"], "audio/wav")
         self.assertTrue(r1["ref_auto_transcribed"])
         self.assertFalse(r1["ref_cache_hit"])
         self.assertEqual(r1["ref_text_used"], "Transcrição automática da voz.")
@@ -157,6 +158,34 @@ class TestServerlessEngineAndHandler(unittest.TestCase):
         self.assertEqual(tts.gen_calls[0]["target_text"], "Teste.")
         self.assertTrue(any("style_prompt ignorado" in w for w in res["warnings"]))
 
+    def test_whatsapp_ogg_opus_roundtrip(self):
+        tts = FakeTTS()
+        whisper = FakeWhisper(["Áudio do WhatsApp."])
+        eng = VoxCPMServerlessEngine(tts_model=tts, whisper_model=whisper)
+        # Gera um .ogg Opus real via encode_audio e usa esse mesmo .ogg como entrada de referência.
+        from engine import encode_audio
+
+        ogg_ref = encode_audio(np.zeros(16000, dtype=np.float32), 16000, "ogg")
+        self.assertTrue(ogg_ref.startswith(b"OggS"))
+
+        res = handler.process_request(
+            {
+                "text": "Oi, tudo bem?",
+                "mode": "ultimate",
+                "output_format": "ogg",
+                "ref_audio_base64": base64.b64encode(ogg_ref).decode("ascii"),
+            },
+            engine=eng,
+        )
+        self.assertEqual(res["output_format"], "ogg")
+        self.assertEqual(res["mime_type"], "audio/ogg; codecs=opus")
+        out_bytes = base64.b64decode(res["audio_base64"])
+        self.assertTrue(out_bytes.startswith(b"OggS"))
+        self.assertEqual(len(whisper.calls), 1)
+
 
 if __name__ == "__main__":
-    unittest.main(verbosity=2)
+    result = unittest.main(verbosity=2, exit=False)
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(0 if result.result.wasSuccessful() else 1)

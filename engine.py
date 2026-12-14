@@ -17,6 +17,11 @@ from ptbr_normalizer import calcular_wer, dividir_frases, normalizar_ptbr
 PROMPT_COLOQUIAL_PTBR = (
     "Então, é... tipo assim, né? Eu tô falando pra vocês, tá? Aí a gente vê isso aí, beleza?"
 )
+MIME_TYPES = {
+    "wav": "audio/wav",
+    "mp3": "audio/mpeg",
+    "ogg": "audio/ogg; codecs=opus",
+}
 
 
 class VoxCPMServerlessEngine:
@@ -306,6 +311,7 @@ class VoxCPMServerlessEngine:
         return {
             "audio_bytes": audio_bytes,
             "output_format": output_format,
+            "mime_type": MIME_TYPES[output_format],
             "sample_rate": self._sample_rate,
             "mode": mode,
             "duration_s": round(dur_s, 2),
@@ -331,7 +337,12 @@ def encode_audio(wav: np.ndarray, sr: int, output_format: str) -> bytes:
             with open(wav_path, "rb") as f:
                 return f.read()
         ext = ".mp3" if output_format == "mp3" else ".ogg"
-        codec = ["-c:a", "libmp3lame", "-b:a", "192k"] if output_format == "mp3" else ["-c:a", "libopus", "-b:a", "64k"]
+        # Ogg Opus mono 48 kHz VoIP garante compatibilidade nativa como PTT no WhatsApp (iOS/Android/APIs).
+        codec = (
+            ["-vn", "-c:a", "libmp3lame", "-b:a", "192k"]
+            if output_format == "mp3"
+            else ["-vn", "-ac", "1", "-ar", "48000", "-c:a", "libopus", "-b:a", "48k", "-application", "voip"]
+        )
         out_path = wav_path.replace(".wav", ext)
         try:
             subprocess.run(
